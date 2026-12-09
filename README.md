@@ -7,7 +7,10 @@ check, byte for byte, that it is the one that was paid for.
 Built for the Arc + Walrus challenge, December 2026, by [Memoline](https://memolinepay.com), a non-custodial USDC back
 office on Arc.
 
-**Demo video (64 s):** [`media/memoline-seal-demo.mp4`](media/memoline-seal-demo.mp4), recorded from the check page
+**Check the demo seal in your browser:** [the live check page](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3). It reads the payment from Arc testnet,
+fetches the document from Walrus testnet and re-hashes it on your machine.
+
+**Demo video (64 s):** [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4) (the file is `media/memoline-seal-demo.mp4`), recorded from the check page
 and the commands below, live on Arc testnet and Walrus testnet.
 
 ## The problem
@@ -66,7 +69,8 @@ exits with 2 for a usage mistake, and with 3 when it could not check because Arc
 Walrus no longer returns the document (say, its storage epochs ran out), a copy you hold is still checked against
 the hash on Arc.
 
-**In a browser:**
+**In a browser:** open [the live check page](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3), which this repository serves through GitHub Pages. To run
+the page yourself:
 1. Serve the folder, for example with `python3 -m http.server -d seal 8765`.
 2. Open `http://localhost:8765/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3`.
 
