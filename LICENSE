@@ -1,0 +1,16 @@
+Copyright (c) 2026 Vijaygopal Balasa. All rights reserved.
+
+The files in this repository are published so that anyone can see how Memoline Seal works and check a seal.
+
+You may download the files and run them, unmodified, for two purposes only: to check a seal, and to evaluate this
+project. No other licence is granted. In particular, you may not copy, modify, distribute, sublicense or sell the
+files, or use them in whole or in part in another product or service, beyond what GitHub's Terms of Service allow
+for viewing them on GitHub.
+
+The files are provided "as is", without warranty of any kind, express or implied. In no event shall the copyright
+holder be liable for any claim, damages or other liability arising from the files or from their use.
+
+One file is not covered by the above: `seal/vendor/viem.mjs` is a bundle of viem (Copyright (c) 2023-present weth,
+LLC), included under its own MIT License in `seal/vendor/LICENSE-viem`.
+
+Memoline, its hosted application and their source code are proprietary and are not in this repository.

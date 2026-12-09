@@ -1,0 +1,12 @@
+direction,token,amount,amount_base6,amount_native18,counterparty,reference,tx_hash,log_index,memo_id,memo_index,source_type,source_id,block_number,block_time_utc,fee_usdc,fee_native18,note,explorer_url,description,context,context_domain,context_fee,category_code,category_name,category_why,context_party,amount_exact,token_decimals
+out,USDC,1.25,1250000,1250000000000000000,0xbdf3063DD91d29dd49b52A357768A8736A08FB20,LS-1041,0x3e155d7a1b259ab80131e38d6e807eab8ecefc6e06e97e0d8c42d4201b6a3b49,11,0xb745c49709f395bf98d5a5fb024ea5605ddf290e807c322f881337b26cd4ccc6,797543,import,seal-demo,76407318,2026-12-09T10:12:42.000Z,0.001452108,1452108000000000,,https://explorer.testnet.arc.io/tx/0x3e155d7a1b259ab80131e38d6e807eab8ecefc6e06e97e0d8c42d4201b6a3b49,Paid to 0xbdf3…FB20,,,,,,,,1250000000000000000,18
+out,USDC,0.80,800000,800000000000000000,0x9a0895f6DC9B2409c70901B8Dd550b7EEcC5DCEc,LS-1042,0x7fa550a27701b20852f2e81611466e2b3d41361e8185316d77ec26da1dc77a26,12,0x0d16e0529723b07e8f16afe401262c83cc15154e60d5682fbb2de9483a7f11a0,797544,import,seal-demo,76407322,2026-12-09T10:12:44.000Z,0.001451856,1451856000000000,,https://explorer.testnet.arc.io/tx/0x7fa550a27701b20852f2e81611466e2b3d41361e8185316d77ec26da1dc77a26,Paid to 0x9a08…DCEc,,,,,,,,800000000000000000,18
+out,USDC,0.50,500000,500000000000000000,0xCABa4F99c33F4fA03475E89B2FD8e09Ea879c052,LS-1043,0x29c0a841803ddf9858017fd50965441c9f9c0c8f59fa5eea2cf35e8c7dffd32f,1,0x2fe8a9a5bd3044c621b30fe72ccf9cc36775bf28df256039e08b1beecb1d2c90,797545,import,seal-demo,76407333,2026-12-09T10:12:49.000Z,0.001452108,1452108000000000,,https://explorer.testnet.arc.io/tx/0x29c0a841803ddf9858017fd50965441c9f9c0c8f59fa5eea2cf35e8c7dffd32f,Paid to 0xCABa…c052,,,,,,,,500000000000000000,18
+
+entries,3
+total_out,2.55
+total_in,0.00
+total_fees_usdc,0.004356072
+total_fees_native18,4356072000000000
+chain_id,5042002
+generated_at,2026-12-09T10:12:53.000Z

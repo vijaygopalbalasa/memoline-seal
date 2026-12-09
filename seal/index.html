@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check a sealed payment · Memoline Seal</title>
+<meta name="description" content="Paste an Arc payment's transaction hash. The page reads the payment on Arc, fetches the sealed document from Walrus and re-hashes it in your browser.">
+<script type="importmap">
+{ "imports": { "viem": "./vendor/viem.mjs", "viem/chains": "./vendor/viem.mjs" } }
+</script>
+<style>
+  :root {
+    --paper: #f6f3ec; --ink: #15171a; --muted: #5d6168; --rule: #d9d3c6; --card: #fffdf8;
+    --ok: #1f6b45; --ok-bg: #e4f1e8; --bad: #9b2c1f; --bad-bg: #f6e3df; --warn: #7a5200; --warn-bg: #f8eed8; --accent: #2b4fd8;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  body { margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 56px 24px 80px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; color: var(--muted); font-size: 14px; letter-spacing: .02em; }
+  header svg { flex: none; }
+  h1 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 16px; font-weight: 650; max-width: 20ch; }
+  .lede { color: var(--muted); max-width: 62ch; margin: 0 0 32px; font-size: 17px; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; }
+  input[type=text] { flex: 1 1 420px; min-width: 0; font: 15px var(--mono); padding: 14px 16px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--card); color: var(--ink); }
+  input[type=text]:focus { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 1px; }
+  button { font: 600 15px var(--sans); padding: 14px 22px; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .hint { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  .hint a { color: inherit; }
+  ol.steps { list-style: none; padding: 0; margin: 40px 0 0; border-top: 1px solid var(--rule); }
+  ol.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+  .mark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--sans); border: 1.5px solid var(--rule); color: var(--muted); margin-top: 2px; }
+  li.ok .mark { background: var(--ok); border-color: var(--ok); color: #fff; }
+  li.bad .mark { background: var(--bad); border-color: var(--bad); color: #fff; }
+  li.wait .mark { border-style: dashed; animation: spin 1.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { li.wait .mark { animation: none; } }
+  .step-title { font-weight: 600; }
+  .step-body { color: var(--muted); font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
+  .step-body code, .hash { font: 13px var(--mono); color: var(--ink); }
+  .step-body a { color: var(--accent); }
+  .verdict { margin: 32px 0 0; padding: 22px 24px; border-radius: 14px; font-size: 18px; font-weight: 600; display: none; }
+  .verdict.ok { display: block; background: var(--ok-bg); color: var(--ok); border: 1.5px solid color-mix(in srgb, var(--ok) 40%, transparent); }
+  .verdict.bad { display: block; background: var(--bad-bg); color: var(--bad); border: 1.5px solid color-mix(in srgb, var(--bad) 40%, transparent); }
+  .verdict.warn { display: block; background: var(--warn-bg); color: var(--warn); border: 1.5px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+  li.warn .mark { background: var(--warn); border-color: var(--warn); color: #fff; }
+  .verdict small { display: block; font-weight: 400; font-size: 14px; margin-top: 6px; color: var(--ink); }
+  .copy { margin-top: 28px; display: none; }
+  .copy label { font-weight: 600; display: block; margin-bottom: 8px; }
+  .copy input { font: 14px var(--sans); }
+  #copyResult { margin-top: 10px; font-weight: 600; }
+  #copyResult.ok { color: var(--ok); } #copyResult.bad { color: var(--bad); }
+  .doc { margin-top: 32px; display: none; }
+  .doc h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: .01em; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font: 13px var(--mono); }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  th { font: 600 12px var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  tr:last-child td { border-bottom: 0; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 15.5h14M7 11.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="20" cy="11.5" r="1.6" fill="currentColor"/></svg>
+    <span>Memoline Seal · Arc testnet + Walrus testnet</span>
+  </header>
+  <h1>Is this the document that was paid for?</h1>
+  <p class="lede">A sealed payment is a USDC payment on Arc whose memo holds the SHA-256 of a document stored on Walrus. Paste its transaction hash: this page reads the payment from Arc, fetches the document from Walrus and re-hashes it in your browser.</p>
+  <form id="f" autocomplete="off">
+    <input id="tx" type="text" spellcheck="false" placeholder="0x… transaction hash" aria-label="Transaction hash" required pattern="0x[0-9a-fA-F]{64}">
+    <button id="go" type="submit">Check the seal</button>
+  </form>
+  <p class="hint">Try the demo: <a href="?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3">a bookkeeper's fee that seals a day of books</a>.</p>
+
+  <ol class="steps" id="steps" hidden>
+    <li id="s1"><span class="mark">1</span><div><div class="step-title">The payment, on Arc</div><div class="step-body"></div></div></li>
+    <li id="s2"><span class="mark">2</span><div><div class="step-title">The seal it carries</div><div class="step-body"></div></div></li>
+    <li id="s3"><span class="mark">3</span><div><div class="step-title">The document, from Walrus</div><div class="step-body"></div></div></li>
+    <li id="s4"><span class="mark">4</span><div><div class="step-title">Hash check, in this browser</div><div class="step-body"></div></div></li>
+  </ol>
+  <div class="verdict" id="verdict"></div>
+
+  <div class="copy" id="copy">
+    <label for="file">Got a copy by email? Check it against the seal.</label>
+    <input id="file" type="file">
+    <div id="copyResult" role="status"></div>
+  </div>
+
+  <div class="doc" id="doc"><h2>The sealed document</h2><div class="table-wrap"><table id="table"></table></div></div>
+
+  <footer>Every check runs in your browser against public endpoints: <span class="hash">rpc.testnet.arc.io</span> and the Walrus testnet aggregator. Built by <a href="https://memolinepay.com">Memoline</a>.</footer>
+</main>
+<script type="module">
+import { EXPLORER, WALRUS, arcClient, formatUsdc6, sha256Hex, walrusGet } from './lib.mjs';
+import { documentMatches, readSeal } from './verify-core.mjs';
+
+const $ = (id) => document.getElementById(id);
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+let sealed = null;
+
+function step(n, state, html) {
+  const li = $(`s${n}`);
+  li.className = state;
+  li.querySelector('.mark').textContent = state === 'ok' ? '✓' : state === 'bad' ? '✕' : state === 'warn' ? '!' : String(n);
+  if (html !== undefined) li.querySelector('.step-body').innerHTML = html;
+}
+// kind: 'ok' (matched), 'bad' (not matched, not a seal, not found) or 'warn' (could not check: network or storage).
+function verdict(kind, title, note) {
+  const v = $('verdict');
+  v.className = `verdict ${kind}`;
+  v.innerHTML = `${title}<small>${note}</small>`;
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+function showCsv(bytes) {
+  const text = new TextDecoder().decode(bytes);
+  // Memoline's CSV puts its totals after a blank line; the table shows the lines above it.
+  const rows = text.split(/\r?\n\r?\n/)[0].split('\n').filter((r) => r.length).map((r) => r.split(','));
+  const head = rows[0] ?? [];
+  const keep = ['direction', 'token', 'amount', 'counterparty', 'reference', 'memo_id', 'block_number', 'block_time_utc'];
+  const idx = keep.map((k) => head.indexOf(k)).filter((i) => i >= 0);
+  const cols = idx.length >= 3 ? idx : head.map((_, i) => i).slice(0, 8);
+  const cell = (v) => (/^0x[0-9a-fA-F]{40,64}$/.test(v) ? short(v) : v);
+  const body = rows.slice(1).map((r) => `<tr>${cols.map((i) => `<td>${esc(cell(r[i] ?? ''))}</td>`).join('')}</tr>`).join('');
+  $('table').innerHTML = `<thead><tr>${cols.map((i) => `<th>${esc(head[i] ?? '')}</th>`).join('')}</tr></thead><tbody>${body}</tbody>`;
+  $('doc').style.display = 'block';
+}
+
+async function check(hash) {
+  $('go').disabled = true;
+  $('steps').hidden = false;
+  $('verdict').className = 'verdict';
+  $('copy').style.display = 'none';
+  $('doc').style.display = 'none';
+  sealed = null;
+  for (const n of [1, 2, 3, 4]) step(n, '', '');
+  const pub = arcClient();
+  let at = 1;
+  try {
+    step(1, 'wait', 'Reading the transaction and its receipt from Arc testnet…');
+    const [tx, receipt] = await Promise.all([pub.getTransaction({ hash }), pub.getTransactionReceipt({ hash })]);
+    at = 2;
+    const seal = readSeal(tx, receipt);
+    sealed = seal;
+    const block = await pub.getBlock({ blockNumber: receipt.blockNumber });
+    const when = new Date(Number(block.timestamp) * 1000).toUTCString();
+    step(1, 'ok', `<b>${formatUsdc6(seal.amount6)} USDC</b> from <code>${short(seal.payer)}</code> to <code>${short(seal.payee)}</code>, block ${receipt.blockNumber}, ${when}. Counted once, from Arc's system Transfer log. <a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">Explorer</a>`);
+    step(2, 'ok', `Sent through Arc's Memo contract. memoId (the document's SHA-256): <code>${seal.memoId}</code><br>Memo names Walrus blob <code>${esc(seal.walrus)}</code>`);
+    at = 3;
+    step(3, 'wait', 'Fetching the blob from the Walrus testnet aggregator…');
+    const doc = await walrusGet(seal.walrus);
+    step(3, 'ok', `${doc.length} bytes. <a href="${WALRUS.aggregator}/v1/blobs/${seal.walrus}" target="_blank" rel="noopener">Open the stored file</a>`);
+    at = 4;
+    step(4, 'wait', 'Hashing…');
+    const h = await sha256Hex(doc);
+    if (!(await documentMatches(seal, doc))) {
+      step(4, 'bad', `SHA-256 of the stored file is <code>${h}</code>, not the seal.`);
+      verdict('bad', 'Not matched.', 'The file on Walrus is not the one this payment sealed.');
+      return;
+    }
+    step(4, 'ok', `SHA-256 <code>${h}</code> equals the memoId.`);
+    verdict('ok', 'Matched: this payment sealed exactly this document.', 'Change one byte of the file and the hash, and this check, change with it.');
+    $('copy').style.display = 'block';
+    showCsv(doc);
+  } catch (e) {
+    const raw = String(e.shortMessage ?? e.message ?? e);
+    const why = esc(raw.charAt(0).toUpperCase() + raw.slice(1));
+    if (e.name === 'NotASealError') {
+      step(1, 'ok', 'The transaction is on Arc testnet.');
+      step(2, 'bad', why);
+      verdict('bad', 'Not a sealed payment.', why);
+    } else if (at === 1 && (e.name === 'TransactionNotFoundError' || e.name === 'TransactionReceiptNotFoundError')) {
+      step(1, 'bad', 'Arc testnet has no mined transaction with this hash.');
+      verdict('bad', 'Not found.', 'Check the hash, and that the payment was made on Arc testnet.');
+    } else if (at === 3) {
+      // The seal itself was read from Arc; only the stored copy is out of reach. A copy the reader holds still checks.
+      step(3, 'warn', `Could not fetch the blob: ${why}`);
+      verdict('warn', 'Could not check the stored document.', 'The payment is a valid seal, but Walrus did not return its document. If you hold a copy, check it against the hash on Arc below.');
+      $('copy').style.display = 'block';
+    } else {
+      step(at, 'warn', why);
+      verdict('warn', 'Could not check.', `${at === 1 ? 'Arc' : 'This browser'} could not be read: ${why}. Try again in a moment.`);
+    }
+  } finally {
+    $('go').disabled = false;
+  }
+}
+
+$('file').addEventListener('change', async (ev) => {
+  const f = ev.target.files?.[0];
+  if (!f || !sealed) return;
+  const ok = await documentMatches(sealed, new Uint8Array(await f.arrayBuffer()));
+  const r = $('copyResult');
+  r.className = ok ? 'ok' : 'bad';
+  r.textContent = ok
+    ? `${f.name}: the sealed document, byte for byte.`
+    : `${f.name}: differs from the sealed document. Do not rely on it.`;
+});
+$('f').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const h = $('tx').value.trim();
+  history.replaceState(null, '', `?tx=${h}`);
+  check(h);
+});
+const q = new URLSearchParams(location.search).get('tx');
+if (q && /^0x[0-9a-fA-F]{64}$/.test(q)) {
+  $('tx').value = q;
+  check(q);
+}
+</script>
+</body>
+</html>
