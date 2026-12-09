@@ -11,6 +11,7 @@ The files are provided "as is", without warranty of any kind, express or implied
 holder be liable for any claim, damages or other liability arising from the files or from their use.
 
 One file is not covered by the above: `seal/vendor/viem.mjs` is a bundle of viem (Copyright (c) 2023-present weth,
-LLC), included under its own MIT License in `seal/vendor/LICENSE-viem`.
+LLC) and eight packages it uses, all under the MIT License. viem's notice is in `seal/vendor/LICENSE-viem`, and the
+other packages' notices are in `seal/vendor/NOTICES`.
 
 Memoline, its hosted application and their source code are proprietary and are not in this repository.

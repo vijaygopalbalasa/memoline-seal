@@ -110,7 +110,7 @@ Before paying, the tool does three things:
 | `seal/seal.mjs` | Store, read back, pre-flight, pay, then self-verify |
 | `seal/verify.mjs` | Check a seal from its transaction hash, optionally against a copy you hold |
 | `seal/index.html` | The same check in a browser page |
-| `seal/vendor/viem.mjs` | viem 2.58.10, bundled so the check page loads no third-party code (MIT, `LICENSE-viem`) |
+| `seal/vendor/viem.mjs` | viem 2.58.10 and the packages it uses, bundled so the check page loads no third-party code (MIT: `LICENSE-viem`, `NOTICES`) |
 
 All rights reserved: you may run the files unmodified to check a seal or to evaluate the project; see `LICENSE`.
 Memoline itself is a separate, proprietary product.
