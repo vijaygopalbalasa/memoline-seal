@@ -10,8 +10,8 @@ office on Arc.
 **Check the demo seal in your browser:** [the live check page](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3). It reads the payment from Arc testnet,
 fetches the document from Walrus testnet, re-hashes it on your machine and finds its Morse entry on Sui testnet.
 
-**Demo video (64 s):** [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4) (the file is `media/memoline-seal-demo.mp4`), recorded from the check page
-and the commands below, live on Arc testnet and Walrus testnet.
+**Demo video (72 s):** [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4) (the file is `media/memoline-seal-demo.mp4`), recorded from the check page
+and the commands below, live on Arc testnet, Walrus testnet and Sui testnet (the Morse entry).
 
 ## The problem
 
