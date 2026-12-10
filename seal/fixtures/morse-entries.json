@@ -1,0 +1,45 @@
+{
+  "data": {
+    "address": {
+      "dynamicFields": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": "XVbRGAAAAADWAQG1fDAQ7WD65mdqjjgV892zkKc8RAdZGrGlIpRZyERtGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAA1keW5hbWljX2ZpZWxkAAAAAAAAAAVGaWVsZAAAAAAAAAACAAAAAgAAAAcZGUbF3B6huXjmZNhUVege+b3R09uyIf1Iz5AI1GoA8AAAAAAAAAAFZW50cnkAAAAAAAAABUVudHJ5AAAAAAAAAAAA2YYOY2TK5NpV2uQf7v/PhP1JCLMmILlh4h8kcvDtIts="
+        },
+        "nodes": [
+          {
+            "name": {
+              "type": {
+                "repr": "u64"
+              },
+              "json": "0"
+            },
+            "value": {
+              "type": {
+                "repr": "0x191946c5dc1ea1b978e664d85455e81ef9bdd1d3dbb221fd48cf9008d46a00f0::entry::Entry"
+              },
+              "json": {
+                "name": "arc-testnet:0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3",
+                "revisions": [
+                  {
+                    "blob_ref": {
+                      "@variant": "Blob",
+                      "pos0": "0xb001ac8c0eeb33c4346577f8ed05bf26611573450e5965bac76836f383ca8bfc"
+                    },
+                    "content_type": "text/csv",
+                    "encrypted": false,
+                    "access_policy": 0,
+                    "seal_id": null,
+                    "author": "0xaa7ded0eb24d0a7021f95f6453c837b69639efb7c457dfc342010e951d804246"
+                  }
+                ],
+                "draft_head": null,
+                "public_head": "0"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

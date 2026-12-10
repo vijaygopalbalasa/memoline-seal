@@ -1,0 +1,28 @@
+{
+  "data": {
+    "object": {
+      "asMoveObject": {
+        "contents": {
+          "type": {
+            "repr": "0xd84704c17fc870b8764832c535aa6b11f21a95cd6f5bb38a9b07d2cf42220c66::blob::Blob"
+          },
+          "json": {
+            "id": "0xb001ac8c0eeb33c4346577f8ed05bf26611573450e5965bac76836f383ca8bfc",
+            "registered_epoch": 607,
+            "blob_id": "78910813097167066001113242559639580897736059766713351685595045568552123959270",
+            "size": "1900",
+            "encoding_type": 1,
+            "certified_epoch": 607,
+            "storage": {
+              "id": "0xd49a6d975609f32b8a308f2967e61f437420e170acb58b2739bfcca7620aef3e",
+              "start_epoch": 607,
+              "end_epoch": 660,
+              "storage_size": "66034000"
+            },
+            "deletable": true
+          }
+        }
+      }
+    }
+  }
+}

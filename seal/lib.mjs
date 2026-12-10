@@ -127,8 +127,18 @@ export function arcClient() {
   });
 }
 
-export async function walrusPut(bytes, epochs) {
-  const r = await fetch(`${WALRUS.publisher}/v1/blobs?epochs=${epochs}`, {
+// A Sui object id: 32 bytes of hex.
+export const SUI_OBJECT_RE = /^0x[0-9a-fA-F]{64}$/;
+
+/**
+ * Stores the bytes on Walrus. With an owner (a Sui address), the publisher sends the blob's Sui object to that
+ * address, so the owner can register it as a Morse entry; such blobs are deletable, which Morse requires. An owner
+ * who gets no object of their own back gets an error, so nothing is paid for a document Morse cannot take.
+ */
+export async function walrusPut(bytes, epochs, owner, fetchImpl = globalThis.fetch) {
+  const q = new URLSearchParams({ epochs: String(epochs) });
+  if (owner !== undefined) q.set('send_object_to', owner);
+  const r = await fetchImpl(`${WALRUS.publisher}/v1/blobs?${q}`, {
     method: 'PUT',
     headers: uaHeaders(),
     body: bytes,
@@ -138,7 +148,10 @@ export async function walrusPut(bytes, epochs) {
   const blob = j.newlyCreated?.blobObject?.blobId ?? j.alreadyCertified?.blobId;
   if (!BLOB_ID_RE.test(blob ?? '')) throw new Error('Walrus publisher gave no blob id');
   const endEpoch = j.newlyCreated?.blobObject?.storage?.endEpoch ?? j.alreadyCertified?.endEpoch ?? null;
-  return { blob, endEpoch };
+  if (owner === undefined) return { blob, endEpoch, blobObject: null };
+  const object = j.newlyCreated?.blobObject?.id ?? j.alreadyCertified?.object;
+  if (!SUI_OBJECT_RE.test(object ?? '')) throw new Error('Walrus publisher sent no Sui object for the blob; nothing paid');
+  return { blob, endEpoch, blobObject: object.toLowerCase() };
 }
 
 export async function walrusGet(blob) {

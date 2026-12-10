@@ -1,14 +1,14 @@
 # Memoline Seal
 
-**Books that travel with the payment.** Store a document on Walrus, then pay for it in USDC on Arc with a payment
-that carries the document's fingerprint. Anyone who has the payment's transaction hash can fetch the document and
-check, byte for byte, that it is the one that was paid for.
+**Books that travel with the payment.** Store a document on Walrus, pay for it in USDC on Arc with a payment that
+carries the document's fingerprint, and register it in Morse on Sui under that payment's name. Anyone who has the
+payment's transaction hash can fetch the document and check, byte for byte, that it is the one that was paid for.
 
 Built for the Arc + Walrus challenge, December 2026, by [Memoline](https://memolinepay.com), a non-custodial USDC back
 office on Arc.
 
 **Check the demo seal in your browser:** [the live check page](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3). It reads the payment from Arc testnet,
-fetches the document from Walrus testnet and re-hashes it on your machine.
+fetches the document from Walrus testnet, re-hashes it on your machine and finds its Morse entry on Sui testnet.
 
 **Demo video (64 s):** [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4) (the file is `media/memoline-seal-demo.mp4`), recorded from the check page
 and the commands below, live on Arc testnet and Walrus testnet.
@@ -35,9 +35,17 @@ keeps its purchase journal in a local file, "easy to inspect, but not tamper-evi
    - re-hashes it.
 
    One changed byte, and the check fails.
+4. **Morse** ([morsecms.xyz](https://morsecms.xyz)) keeps the document as content on Sui. It is an entry in the
+   publication *Memoline Seal* (`0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760`, collection `seals`):
+   - the entry is named after the payment, `arc-testnet:<tx hash>`;
+   - its public revision is the same Walrus blob.
 
-Arc moves and timestamps the money; Walrus keeps the document, which is too large and too private for a chain. The
-fingerprint ties the two, so the proof is carried by the payment itself.
+   The memo on Arc names the blob; the entry on Sui names the payment. Verify finds the entry through Sui's public
+   GraphQL service and checks that it holds the same blob. Morse is a second record of the document: whatever Sui
+   answers, or fails to answer, the verdict stands on Arc and Walrus.
+
+Arc moves and timestamps the money; Walrus keeps the document, which is too large for a chain; Morse gives it a
+named, versioned place on Sui. The fingerprint ties them, so the proof is carried by the payment itself.
 
 The USDC is counted once. On Arc every native USDC move logs a `Transfer` from the system emitter
 `0xffff…fffe` (18 decimals), and the USDC contract logs a second one (6 decimals). Verify reads the emitter's log only
@@ -47,7 +55,7 @@ and requires exactly one movement of the full amount, so the second log is never
 
 ```sh
 npm install
-npm test                       # 14 checks, including one on a real Arc testnet receipt
+npm test                       # 35 checks, including a real Arc testnet receipt and recorded Sui answers
 node seal/verify.mjs 0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3
 ```
 
@@ -64,6 +72,22 @@ node seal/verify.mjs 0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615
 
 That prints `MATCHED`. Change one amount in a copy of that file and check the copy: `NOT MATCHED … from line 2`.
 
+### Check it with Morse's own CLI
+
+```sh
+npx @arcadiasystems/morse-cli --network testnet entry get 0 -P 0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760 -C seals
+npx @arcadiasystems/morse-cli --network testnet entry read 0 -P 0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760 -C seals --out books.csv
+shasum -a 256 books.csv        # 1d815298…8edc: the memoId of the Arc payment
+```
+
+`entry read` fetches the blob from Walrus storage nodes and checks it against the blob's record on Sui before it
+writes a byte.
+
+Entry 1 is a second seal, made end to end with the commands under "Seal your own": payment
+`0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba`. Its document,
+`seal/fixtures/lumen-studio-books-2026-12-09-with-fee.csv`, is the same books with the bookkeeper's fee in them: the
+fourth line is the payment that sealed the first books, memoId and all.
+
 `verify` exits with 0 when everything matched, and with 1 for not matched, not a seal or no such transaction. It
 exits with 2 for a usage mistake, and with 3 when it could not check because Arc or Walrus did not answer. If
 Walrus no longer returns the document (say, its storage epochs ran out), a copy you hold is still checked against
@@ -79,7 +103,10 @@ The page runs the same checks against Arc's public RPC and the Walrus aggregator
 ## Seal your own (testnet)
 
 ```sh
-node seal/seal.mjs --file books.csv --to 0x<payee> --amount 0.30 --key path/to/testnet.key --epochs 30
+node seal/seal.mjs --file books.csv --to 0x<payee> --amount 0.30 --key path/to/testnet.key --epochs 30 \
+  --sui-owner 0x<your Sui address>
+(cd morse && npm install)
+node morse/register.mjs --seal books.csv.seal.json --sui-key path/to/sui.key --slug <a new slug>
 ```
 
 The key file holds a testnet private key and is read, never printed. The payer needs a little testnet USDC (Arc's
@@ -91,13 +118,28 @@ Before paying, the tool does three things:
 - it looks for an earlier seal of the same document by the same payer, and pays nothing if it finds one. By
   default it looks back 50,000 blocks, about 7 hours on Arc. To look further, pass `--since <block>`.
 
-`SEAL_ARC_RPC`, `SEAL_WALRUS_PUBLISHER` and `SEAL_WALRUS_AGGREGATOR` point the tools at other endpoints.
+With `--sui-owner`, the Walrus publisher sends the blob's Sui object to your address, which Morse needs. If no
+object of your own comes back, the tool pays nothing.
+
+`morse/register.mjs` then registers the document, after the payment, because the entry is named after it:
+- On the first run, `--slug` creates your publication and prints its id and publisher cap. After that, pass
+  `--publication` and `--publisher-cap`.
+- It adds a `seals` collection if needed, then the entry, and reads the entry back the way verify does.
+- It holds only the Sui key, which pays the Sui gas (https://faucet.sui.io). The Arc key stays with `seal.mjs`.
+- It looks before it writes. An entry that already holds the blob is left alone, and one that holds another blob
+  stops it, so it is safe to run again.
+
+`SEAL_ARC_RPC`, `SEAL_WALRUS_PUBLISHER`, `SEAL_WALRUS_AGGREGATOR` and `SEAL_SUI_GRAPHQL` point the tools at other
+endpoints.
 
 ## Limits
 
-- Testnet only. Uploads go through the public Walrus testnet publisher, so the blob is owned by the publisher and is
-  stored for the epochs you choose (one epoch is a day on testnet). Integrity does not depend on it, because the hash
+- Testnet only. Uploads go through the public Walrus testnet publisher. With `--sui-owner` the blob's Sui object is
+  yours; without it the publisher keeps it. Either way the blob is stored for the epochs you choose (one epoch is a
+  day on testnet). Integrity does not depend on it, because the hash
   is on Arc; availability does. On mainnet you would store the blob from your own Sui address.
+- The check page and `verify.mjs` look for the entry in the Memoline Seal publication. A seal registered in another
+  publication shows "no entry names this payment" there, and still checks on Arc and Walrus.
 - The seal proves which document a payment was for and when it was paid. It does not prove that the books are right;
   that is what Memoline's reconciliation and verified statements are for.
 
@@ -109,7 +151,11 @@ Before paying, the tool does three things:
 | `seal/verify-core.mjs` | The checks, with no network: payment, Memo event, call hash, single USDC movement, memo, document hash |
 | `seal/seal.mjs` | Store, read back, pre-flight, pay, then self-verify |
 | `seal/verify.mjs` | Check a seal from its transaction hash, optionally against a copy you hold |
+| `seal/morse.mjs` | Finds a seal's Morse entry through Sui's public GraphQL service, with no SDK, and checks that it holds the payment's blob |
+| `seal/csv.mjs` | Reads the CSV for the check page's table; quoted fields stay whole |
+| `morse/register.mjs` | Registers a sealed document as a Morse entry named after its payment (morse-sdk 0.11.0; Sui key only) |
 | `seal/index.html` | The same check in a browser page |
+| `seal/fixtures/` | The two sealed documents, a recorded Arc receipt and recorded Sui answers for the Morse entry |
 | `seal/vendor/viem.mjs` | viem 2.58.10 and the packages it uses, bundled so the check page loads no third-party code (MIT: `LICENSE-viem`, `NOTICES`) |
 
 All rights reserved: you may run the files unmodified to check a seal or to evaluate the project; see `LICENSE`.

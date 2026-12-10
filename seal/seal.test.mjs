@@ -168,3 +168,51 @@ test('verify says COULD NOT CHECK, exit 3, when Arc cannot be reached', async ()
   assert.match(r.stdout, /COULD NOT CHECK/);
   assert.doesNotMatch(r.stdout, /NOT A SEAL/);
 });
+
+const OWNER = `0x${'aa'.repeat(32)}`;
+const OBJECT = `0x${'b0'.repeat(32)}`;
+const answer = (body) => async (url, init) => {
+  answer.last = { url, init };
+  return { ok: true, json: async () => body };
+};
+
+test('a blob stored for Morse is sent, as a Sui object, to the owner who will register it', async () => {
+  const { walrusPut } = await import('./lib.mjs');
+  const fetchImpl = answer({ newlyCreated: { blobObject: { id: OBJECT, blobId: BLOB, storage: { endEpoch: 640 } } } });
+  const r = await walrusPut(DOC, 30, OWNER, fetchImpl);
+  const q = new URL(answer.last.url).searchParams;
+  assert.equal(answer.last.init.method, 'PUT');
+  assert.equal(q.get('epochs'), '30');
+  assert.equal(q.get('send_object_to'), OWNER);
+  assert.equal(q.get('permanent'), null, 'Morse only takes deletable blobs');
+  assert.deepEqual(r, { blob: BLOB, endEpoch: 640, blobObject: OBJECT });
+});
+
+test('an owner who gets no Sui object of their own back is stopped before anything is paid', async () => {
+  const { walrusPut } = await import('./lib.mjs');
+  const someoneElses = answer({ alreadyCertified: { blobId: BLOB, endEpoch: 659, event: { txDigest: 'x', eventSeq: '0' } } });
+  await assert.rejects(walrusPut(DOC, 30, OWNER, someoneElses), /no Sui object/);
+  const malformed = answer({ newlyCreated: { blobObject: { id: '0x12', blobId: BLOB } } });
+  await assert.rejects(walrusPut(DOC, 30, OWNER, malformed), /no Sui object/);
+  const owned = answer({ alreadyCertified: { blobId: BLOB, endEpoch: 659, object: OBJECT } });
+  assert.equal((await walrusPut(DOC, 30, OWNER, owned)).blobObject, OBJECT);
+});
+
+test('without an owner the upload is as before and names no object', async () => {
+  const { walrusPut } = await import('./lib.mjs');
+  const r = await walrusPut(DOC, 5, undefined, answer({ alreadyCertified: { blobId: BLOB, endEpoch: 659 } }));
+  assert.equal(new URL(answer.last.url).searchParams.get('send_object_to'), null);
+  assert.deepEqual(r, { blob: BLOB, endEpoch: 659, blobObject: null });
+});
+
+test('seal refuses a --sui-owner that is not a Sui address, before reading any file', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const r = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL('./seal.mjs', import.meta.url)), '--file', 'no-such-file', '--to', PAYEE, '--amount', '0.01', '--key', 'no-such-key', '--sui-owner', '0x1234'],
+    { encoding: 'utf8', timeout: 30_000 },
+  );
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /--sui-owner/);
+});

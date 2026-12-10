@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Check a seal from its transaction hash alone: read the payment on Arc, fetch the document from Walrus, re-hash it.
+// It also prints the document's Morse entry on Sui, a second record that never changes the verdict or the exit code.
 //   node seal/verify.mjs 0x<tx hash> [--out books.csv]   save the sealed document
 //   node seal/verify.mjs 0x<tx hash> --file received.csv  is this copy (say, from an email) the one that was paid for?
 // Exit codes: 0 matched; 1 not matched, not a seal or not found; 2 usage; 3 could not check (network or storage).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { EXPLORER, WALRUS, arcClient, formatUsdc6, walrusGet } from './lib.mjs';
 import { documentMatches, readSeal } from './verify-core.mjs';
+import { checkMorse } from './morse.mjs';
 
 const [hash, flag, path, ...rest] = process.argv.slice(2);
 const flagOk = flag === undefined || (['--out', '--file'].includes(flag) && path);
@@ -40,7 +42,19 @@ try {
   stop(3, `COULD NOT CHECK: Arc could not be read (${e.shortMessage ?? e.message})`);
 }
 
-// 2. The document, from Walrus. If it cannot be fetched, the seal on Arc still checks a copy the reader holds.
+// 2. The Morse entry, on Sui. Names on Sui are untrusted, so control characters are not printed.
+const printable = (v) => String(v).replace(/[\u0000-\u001f\u007f-\u009f]/g, '?');
+try {
+  const m = await checkMorse({ tx: hash, walrus: seal.walrus, morse: seal.morse });
+  if (m.state === 'ok')
+    console.log(`morse     entry ${m.entryId} "${printable(m.entryName)}" in ${printable(m.publicationName)} ${m.publicationId}, same blob`);
+  else if (m.state === 'absent') console.log('morse     no entry names this payment');
+  else console.log(`morse     DIFFERS: ${printable(m.reason)}`);
+} catch (e) {
+  console.log(`morse     could not read Sui (${printable(e.message)})`);
+}
+
+// 3. The document, from Walrus. If it cannot be fetched, the seal on Arc still checks a copy the reader holds.
 let doc = null;
 try {
   doc = await walrusGet(seal.walrus);
@@ -56,7 +70,7 @@ if (doc) {
   console.log(`\nMATCHED: the ${doc.length}-byte document on Walrus is exactly the one this payment sealed.`);
 }
 
-// 3. The reader's copy, against the hash on Arc.
+// 4. The reader's copy, against the hash on Arc.
 if (copy) {
   if (!(await documentMatches(seal, copy))) {
     const at = doc ? copy.findIndex((b, i) => b !== doc[i]) : -1;

@@ -7,7 +7,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node --test seal/seal.test.mjs",
+    "test": "node --test seal/seal.test.mjs seal/morse.test.mjs seal/csv.test.mjs",
     "verify": "node seal/verify.mjs",
     "seal": "node seal/seal.mjs"
   },

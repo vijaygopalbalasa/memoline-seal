@@ -2,6 +2,7 @@
 // Seal a document: store it on Walrus, read it back, then pay `--to` in USDC on Arc through the Memo contract with
 // memoId = SHA-256 of the document and a memo naming the Walrus blob. Prints the transaction to share.
 //   node seal/seal.mjs --file books.csv --to 0xBookkeeper --amount 0.01 --key path/to/key [--epochs 30] [--since BLOCK]
+//     [--sui-owner 0x<Sui address>]   also send the blob's Sui object to that address, to register it in Morse after
 // Before paying it looks for an earlier seal of the same document by the same payer, from --since or else over the
 // last 50,000 blocks (about 7 hours on Arc), and pays nothing if it finds one.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import {
   EXPLORER,
   MEMO,
   MIN_MAX_FEE,
+  SUI_OBJECT_RE,
   USDC,
   WALRUS,
   arcClient,
@@ -31,12 +33,12 @@ import { documentMatches, readSeal } from './verify-core.mjs';
 
 const USAGE =
   'usage: node seal/seal.mjs --file <document> --to <payee 0x...> --amount <USDC, e.g. 0.30> --key <testnet key file>' +
-  ' [--epochs 1-53] [--since <block>]';
+  ' [--epochs 1-53] [--since <block>] [--sui-owner <Sui address 0x + 64 hex, to register the document in Morse>]';
 
 function args() {
   const a = process.argv.slice(2);
   const o = {};
-  const known = new Set(['file', 'to', 'amount', 'key', 'epochs', 'since']);
+  const known = new Set(['file', 'to', 'amount', 'key', 'epochs', 'since', 'sui-owner']);
   for (let i = 0; i < a.length; i += 2) {
     const k = a[i]?.startsWith('--') ? a[i].slice(2) : null;
     if (!k || !known.has(k) || a[i + 1] === undefined) return null;
@@ -44,6 +46,7 @@ function args() {
   }
   for (const k of ['file', 'to', 'amount', 'key']) if (!o[k]) return null;
   if (o.since !== undefined && !/^\d{1,12}$/.test(o.since)) return null;
+  if (o['sui-owner'] !== undefined && !SUI_OBJECT_RE.test(o['sui-owner'])) return null;
   return o;
 }
 
@@ -102,8 +105,10 @@ for (let to = head; to >= since; ) {
   to = from - 1n;
 }
 
-const { blob, endEpoch } = await walrusPut(doc, epochs);
+const suiOwner = o['sui-owner']?.toLowerCase();
+const { blob, endEpoch, blobObject } = await walrusPut(doc, epochs, suiOwner);
 console.log(`walrus    ${blob} (stored to epoch ${endEpoch ?? '?'})`);
+if (blobObject) console.log(`walrus    blob object ${blobObject}, sent to ${suiOwner}`);
 const back = await walrusGet(blob);
 if ((await sha256Hex(back)) !== memoId) throw new Error('Walrus returned different bytes; nothing paid');
 console.log('walrus    read back, same bytes');
@@ -142,6 +147,7 @@ const proof = {
   usdc: formatUsdc6(seal.amount6),
   sha256: memoId,
   walrus: blob,
+  ...(blobObject ? { suiOwner, walrusObject: blobObject } : {}),
   explorer: `${EXPLORER}/tx/${hash}`,
   document: `${WALRUS.aggregator}/v1/blobs/${blob}`,
 };
@@ -149,3 +155,4 @@ writeFileSync(`${o.file}.seal.json`, `${JSON.stringify(proof, null, 2)}\n`);
 console.log(`\nsealed in block ${proof.block}`);
 console.log(`check it: node seal/verify.mjs ${hash}`);
 console.log(`explorer: ${proof.explorer}`);
+if (blobObject) console.log(`morse:    node morse/register.mjs --seal ${JSON.stringify(`${o.file}.seal.json`)} --sui-key <key of ${suiOwner}> ...`);
