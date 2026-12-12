@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Check a sealed payment · Memoline Seal</title>
-<meta name="description" content="Paste an Arc payment's transaction hash. The page reads the payment on Arc, fetches the sealed document from Walrus and re-hashes it in your browser.">
+<meta name="description" content="Paste an Arc payment's transaction hash. The page reads the payment on Arc testnet, fetches the sealed document from Walrus mainnet, re-hashes it in your browser and finds its Morse entry on Sui mainnet.">
 <script type="importmap">
 { "imports": { "viem": "./vendor/viem.mjs", "viem/chains": "./vendor/viem.mjs" } }
 </script>
@@ -68,15 +68,15 @@
 <main>
   <header>
     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 15.5h14M7 11.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="20" cy="11.5" r="1.6" fill="currentColor"/></svg>
-    <span>Memoline Seal · Arc, Walrus and Morse, on testnet</span>
+    <span>Memoline Seal · payments on Arc testnet · documents on Walrus and Morse mainnet</span>
   </header>
   <h1>Is this the document that was paid for?</h1>
-  <p class="lede">A sealed payment is a USDC payment on Arc whose memo holds the SHA-256 of a document stored on Walrus. Paste its transaction hash: this page reads the payment from Arc, fetches the document from Walrus and re-hashes it in your browser. It also finds the document's entry in Morse, on Sui.</p>
+  <p class="lede">A sealed payment is a USDC payment on Arc whose memo holds the SHA-256 of a document stored on Walrus. Paste its transaction hash: this page reads the payment from Arc testnet, fetches the document from Walrus mainnet and re-hashes it in your browser. It also finds the document's entry in Morse, on Sui mainnet.</p>
   <form id="f" autocomplete="off">
     <input id="tx" type="text" spellcheck="false" placeholder="0x… transaction hash" aria-label="Transaction hash" required pattern="0x[0-9a-fA-F]{64}">
     <button id="go" type="submit">Check the seal</button>
   </form>
-  <p class="hint">Try the demo: <a href="?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3">a bookkeeper's fee that seals a day of books</a>.</p>
+  <p class="hint">Try the demo: <a href="?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3">a bookkeeper's fee that seals a day of books</a>, or <a href="?tx=0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba">a second seal, of the same books with that fee in them</a>.</p>
 
   <ol class="steps" id="steps" hidden>
     <li id="s1"><span class="mark">1</span><div><div class="step-title">The payment, on Arc</div><div class="step-body"></div></div></li>
@@ -95,13 +95,14 @@
 
   <div class="doc" id="doc"><h2>The sealed document</h2><div class="table-wrap"><table id="table"></table></div></div>
 
-  <footer>Every check runs in your browser against public endpoints: <span class="hash">rpc.testnet.arc.io</span>, the Walrus testnet aggregator and Sui's testnet GraphQL service. Built by <a href="https://memolinepay.com">Memoline</a>.</footer>
+  <footer>Every check runs in your browser against public endpoints: <span class="hash">rpc.testnet.arc.io</span> for the payment, the Walrus mainnet aggregator for the document and Sui's mainnet GraphQL service for the Morse entry, each with its testnet counterpart as a fallback. Built by <a href="https://memolinepay.com">Memoline</a>, which runs on Arc mainnet.</footer>
 </main>
 <script type="module">
-import { EXPLORER, WALRUS, arcClient, formatUsdc6, sha256Hex, walrusGet } from './lib.mjs';
-import { documentMatches, readSeal } from './verify-core.mjs';
-import { SUI_EXPLORER, checkMorse } from './morse.mjs';
-import { tableRows } from './csv.mjs';
+// The version query keeps a browser from pairing this page with modules it cached before 13 Dec.
+import { EXPLORER, arcClient, formatUsdc6, sha256Hex, walrusGetFirst } from './lib.mjs?v=20261213';
+import { documentMatches, readSeal } from './verify-core.mjs?v=20261213';
+import { MORSE_NETWORKS, checkMorseAnywhere } from './morse.mjs?v=20261213';
+import { tableRows } from './csv.mjs?v=20261213';
 
 const $ = (id) => document.getElementById(id);
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -123,6 +124,8 @@ function verdict(kind, title, note) {
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
+// Why a network asked before the one that answered was passed over (no copy, no entry, no answer).
+const triedFirst = (notes) => (notes?.length ? `<br>Tried first: ${notes.map(esc).join('; ')}.` : '');
 function showCsv(bytes) {
   const rows = tableRows(new TextDecoder().decode(bytes));
   const head = rows[0] ?? [];
@@ -154,12 +157,13 @@ async function check(hash) {
     sealed = seal;
     const block = await pub.getBlock({ blockNumber: receipt.blockNumber });
     const when = new Date(Number(block.timestamp) * 1000).toUTCString();
-    step(1, 'ok', `<b>${formatUsdc6(seal.amount6)} USDC</b> from <code>${short(seal.payer)}</code> to <code>${short(seal.payee)}</code>, block ${receipt.blockNumber}, ${when}. Counted once, from Arc's system Transfer log. <a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">Explorer</a>`);
+    step(1, 'ok', `<b>${formatUsdc6(seal.amount6)} USDC</b> on Arc testnet, from <code>${short(seal.payer)}</code> to <code>${short(seal.payee)}</code>, block ${receipt.blockNumber}, ${when}. Counted once, from Arc's system Transfer log. <a href="${EXPLORER}/tx/${hash}" target="_blank" rel="noopener">Explorer</a>`);
     step(2, 'ok', `Sent through Arc's Memo contract. memoId (the document's SHA-256): <code>${seal.memoId}</code><br>Memo names Walrus blob <code>${esc(seal.walrus)}</code>`);
     at = 3;
-    step(3, 'wait', 'Fetching the blob from the Walrus testnet aggregator…');
-    const doc = await walrusGet(seal.walrus);
-    step(3, 'ok', `${doc.length} bytes. <a href="${WALRUS.aggregator}/v1/blobs/${seal.walrus}" target="_blank" rel="noopener">Open the stored file</a>`);
+    step(3, 'wait', 'Fetching the blob from Walrus mainnet…');
+    const got = await walrusGetFirst(seal.walrus, undefined, { timeoutMs: 8_000 });
+    const doc = got.bytes;
+    step(3, 'ok', `${doc.length} bytes from <b>${esc(got.source.name)}</b>. <a href="${got.source.url}/v1/blobs/${seal.walrus}" target="_blank" rel="noopener">Open the stored file</a>${triedFirst(got.notes)}`);
     at = 4;
     step(4, 'wait', 'Hashing…');
     const h = await sha256Hex(doc);
@@ -202,16 +206,18 @@ async function check(hash) {
 async function morseStep(seal, hash, run) {
   const show = (state, html) => run === runs && step(5, state, html);
   const alone = 'The check above stands on Arc and Walrus alone.';
-  show('wait', 'Looking up the entry on Sui testnet…');
+  show('wait', 'Looking up the entry on Sui mainnet…');
   try {
-    const m = await checkMorse({ tx: hash, walrus: seal.walrus, morse: seal.morse });
+    const m = await checkMorseAnywhere({ tx: hash, walrus: seal.walrus, morse: seal.morse });
+    const net = MORSE_NETWORKS[m.network] ?? MORSE_NETWORKS.testnet;
     if (m.state === 'ok') {
-      const obj = (id, label) => `<a href="${SUI_EXPLORER}/object/${id}" target="_blank" rel="noopener">${label}</a>`;
-      show('ok', `Entry ${m.entryId}, <code>${esc(m.entryName)}</code>, in the Morse publication <b>${esc(m.publicationName)}</b> holds the same Walrus blob, certified in Walrus epoch ${m.certifiedEpoch}. ${obj(m.publicationId, 'Publication')} · ${obj(m.blobObjectId, 'Blob object')}`);
+      const obj = (id, label) => `<a href="${net.explorer}/object/${id}" target="_blank" rel="noopener">${label}</a>`;
+      const until = Number.isFinite(m.endEpoch) ? ` and stored to epoch ${m.endEpoch}` : '';
+      show('ok', `Entry ${m.entryId}, <code>${esc(m.entryName)}</code>, in the Morse publication <b>${esc(m.publicationName)}</b> on <b>Sui ${esc(net.name)}</b>, holds the same Walrus blob, certified in Walrus epoch ${m.certifiedEpoch}${until}. ${obj(m.publicationId, 'Publication')} · ${obj(m.blobObjectId, 'Blob object')}${triedFirst(m.notes)}`);
     } else if (m.state === 'absent') {
-      show('', `No Morse entry names this payment. ${alone}`);
+      show('', `No Morse entry names this payment. ${alone}${triedFirst(m.notes)}`);
     } else {
-      show('bad', `${esc(m.reason)}. ${alone}`);
+      show('bad', `${esc(m.reason)} (Sui ${esc(net.name)}). ${alone}${triedFirst(m.notes)}`);
     }
   } catch (e) {
     show('warn', `Could not read Sui: ${esc(String(e.message ?? e))}. ${alone}`);
