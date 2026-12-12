@@ -13,6 +13,14 @@ fetches the document from Walrus testnet, re-hashes it on your machine and finds
 **Demo video (72 s):** [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4) (the file is `media/memoline-seal-demo.mp4`), recorded from the check page
 and the commands below, live on Arc testnet, Walrus testnet and Sui testnet (the Morse entry).
 
+**On Walrus mainnet too (13 Dec 2026).** Both sealed documents are also stored on Walrus mainnet, to epoch 71 (about
+a year; a mainnet epoch is two weeks), and registered in Morse on Sui mainnet: publication *Memoline Seal*
+`0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3`, collection `seals`, each entry named after its
+payment as on testnet. The payments stay on Arc testnet. The blob ids are the same on both networks, so the memos on
+Arc name the mainnet copies too: [entry 0's books](https://aggregator.walrus-mainnet.walrus.space/v1/blobs/5gfTeInYUh6b6bJIYd8Ss5fd5Vy9EMLj8bQj9fzvda4)
+and [entry 1's](https://aggregator.walrus-mainnet.walrus.space/v1/blobs/hCJS0U9JTXd3Qp7tsglanjzruBFCHYWRy2PaDX8w-LM).
+The check page reads the testnet copy; [check the mainnet copy](#the-mainnet-copy) with the commands below.
+
 ## The problem
 
 A business closes its month and emails the books to its bookkeeper, its auditor or a lender. The file can be changed
@@ -100,6 +108,18 @@ the page yourself:
 
 The page runs the same checks against Arc's public RPC and the Walrus aggregator, with nothing in between.
 
+### The mainnet copy
+
+```sh
+npx @arcadiasystems/morse-cli --network mainnet entry read 0 -P 0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3 -C seals --out books.csv
+shasum -a 256 books.csv        # 1d815298…8edc again
+SEAL_WALRUS_AGGREGATOR=https://aggregator.walrus-mainnet.walrus.space node seal/verify.mjs 0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3
+```
+
+The last line fetches the document from Walrus mainnet and prints `MATCHED`. Its Morse line still names the testnet
+entry, because verify looks the payment up in the testnet publication. Entry 1 works the same way, with payment
+`0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba`.
+
 ## Seal your own (testnet)
 
 ```sh
@@ -134,10 +154,11 @@ endpoints.
 
 ## Limits
 
-- Testnet only. Uploads go through the public Walrus testnet publisher. With `--sui-owner` the blob's Sui object is
-  yours; without it the publisher keeps it. Either way the blob is stored for the epochs you choose (one epoch is a
-  day on testnet). Integrity does not depend on it, because the hash
-  is on Arc; availability does. On mainnet you would store the blob from your own Sui address.
+- The sealing tools run on testnet only. Uploads go through the public Walrus testnet publisher. With `--sui-owner`
+  the blob's Sui object is yours; without it the publisher keeps it. Either way the blob is stored for the epochs you
+  choose (one epoch is a day on testnet). Integrity does not depend on it, because the hash is on Arc; availability
+  does. The two demo documents are also on Walrus mainnet (above), stored from a Sui mainnet address with Morse's own
+  CLI, to epoch 71.
 - The check page and `verify.mjs` look for the entry in the Memoline Seal publication. A seal registered in another
   publication shows "no entry names this payment" there, and still checks on Arc and Walrus.
 - The seal proves which document a payment was for and when it was paid. It does not prove that the books are right;
