@@ -1,0 +1,38 @@
+{
+ "data": {
+  "object": {
+   "asMoveObject": {
+    "contents": {
+     "type": {
+      "repr": "0x4fc7af5d1e19f96e5fab4e677948214eec35e238b252a106c7d5036dcebdcae2::publication::Publication"
+     },
+     "json": {
+      "id": "0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3",
+      "name": "Memoline Seal",
+      "slug": "memoline-seal",
+      "collections": {
+       "contents": [
+        {
+         "key": "seals",
+         "value": {
+          "name": "seals",
+          "storage_mode": 0,
+          "next_entry_id": "2",
+          "entries": {
+           "id": "0x44be0d4839cbab0b866df7bbd025699c768925e4780848438fb3a5a50329832c",
+           "size": "2"
+          }
+         }
+        }
+       ]
+      },
+      "revoked_publisher_caps": {
+       "id": "0xedbee17882db5064ee8410e21fc4ac9049c4de5f5cad2ff04a7377e8f6457cf7",
+       "size": "0"
+      }
+     }
+    }
+   }
+  }
+ }
+}

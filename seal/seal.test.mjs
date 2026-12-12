@@ -216,3 +216,91 @@ test('seal refuses a --sui-owner that is not a Sui address, before reading any f
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stderr, /--sui-owner/);
 });
+
+// ---- Walrus mainnet (13 Dec 2026): a document is read from Walrus mainnet first, then Walrus testnet ----
+const MAINNET_AGG = 'https://aggregator.walrus-mainnet.walrus.space';
+const TESTNET_AGG = 'https://aggregator.walrus-testnet.walrus.space';
+const bytesAnswer = (b) => ({ ok: true, status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) });
+const statusAnswer = (status) => ({ ok: false, status, arrayBuffer: async () => new ArrayBuffer(0) });
+
+test('a document is read from Walrus mainnet first, then Walrus testnet', async () => {
+  const { walrusSourcesFor } = await import('./lib.mjs');
+  assert.deepEqual(walrusSourcesFor({}), [
+    { network: 'mainnet', name: 'Walrus mainnet', url: MAINNET_AGG },
+    { network: 'testnet', name: 'Walrus testnet', url: TESTNET_AGG },
+  ]);
+});
+
+test('SEAL_WALRUS_AGGREGATOR names the one aggregator to read from, named by its network or its host', async () => {
+  const { walrusSourcesFor } = await import('./lib.mjs');
+  assert.deepEqual(walrusSourcesFor({ SEAL_WALRUS_AGGREGATOR: `${MAINNET_AGG}/` }), [
+    { network: 'mainnet', name: 'Walrus mainnet', url: MAINNET_AGG },
+  ]);
+  assert.deepEqual(walrusSourcesFor({ SEAL_WALRUS_AGGREGATOR: 'http://127.0.0.1:9' }), [
+    { network: null, name: '127.0.0.1:9', url: 'http://127.0.0.1:9' },
+  ]);
+});
+
+test('the first aggregator that has the document answers, so testnet is not asked when mainnet has it', async () => {
+  const { walrusGetFirst, walrusSourcesFor } = await import('./lib.mjs');
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    asked.push(url);
+    assert.ok(init.signal instanceof AbortSignal, 'a hung aggregator must not hang the check');
+    return bytesAnswer(DOC);
+  };
+  const r = await walrusGetFirst(BLOB, walrusSourcesFor({}), { fetchImpl });
+  assert.deepEqual(asked, [`${MAINNET_AGG}/v1/blobs/${BLOB}`]);
+  assert.equal(r.source.network, 'mainnet');
+  assert.deepEqual(r.bytes, new Uint8Array(DOC));
+  assert.deepEqual(r.notes, []);
+});
+
+test('an aggregator without the document, or out of reach, is passed over, and the note says why', async () => {
+  const { walrusGetFirst, walrusSourcesFor } = await import('./lib.mjs');
+  const missing = async (url) => (url.startsWith(MAINNET_AGG) ? statusAnswer(404) : bytesAnswer(DOC));
+  const r1 = await walrusGetFirst(BLOB, walrusSourcesFor({}), { fetchImpl: missing });
+  assert.equal(r1.source.network, 'testnet');
+  assert.deepEqual(r1.notes, ['Walrus mainnet answered 404']);
+  const down = async (url) => {
+    if (url.startsWith(MAINNET_AGG)) throw new Error('fetch failed');
+    return bytesAnswer(DOC);
+  };
+  const r2 = await walrusGetFirst(BLOB, walrusSourcesFor({}), { fetchImpl: down });
+  assert.equal(r2.source.network, 'testnet');
+  assert.deepEqual(r2.notes, ['Walrus mainnet could not be reached (fetch failed)']);
+});
+
+test('when no aggregator has the document, the error names each answer', async () => {
+  const { walrusGetFirst, walrusSourcesFor } = await import('./lib.mjs');
+  const fetchImpl = async (url) => {
+    if (url.startsWith(MAINNET_AGG)) throw new Error('fetch failed');
+    return statusAnswer(404);
+  };
+  await assert.rejects(
+    walrusGetFirst(BLOB, walrusSourcesFor({}), { fetchImpl }),
+    /^Error: Walrus mainnet could not be reached \(fetch failed\); Walrus testnet answered 404$/,
+  );
+});
+
+test('a malformed blob id is refused before any aggregator is asked', async () => {
+  const { walrusGetFirst, walrusSourcesFor } = await import('./lib.mjs');
+  let asked = 0;
+  const fetchImpl = async () => {
+    asked++;
+    return bytesAnswer(DOC);
+  };
+  await assert.rejects(walrusGetFirst('../../v1/blobs', walrusSourcesFor({}), { fetchImpl }), /not a Walrus blob id/);
+  assert.equal(asked, 0);
+});
+
+test('an aggregator that does not answer in time is given up on, and the note says how long it was given', async () => {
+  const { walrusGetFirst, walrusSourcesFor } = await import('./lib.mjs');
+  const silent = (url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+  const t0 = Date.now();
+  await assert.rejects(
+    walrusGetFirst(BLOB, walrusSourcesFor({}).slice(0, 1), { fetchImpl: silent, timeoutMs: 50 }),
+    /Walrus mainnet did not answer within 0\.05 s/,
+  );
+  assert.ok(Date.now() - t0 < 5_000);
+});

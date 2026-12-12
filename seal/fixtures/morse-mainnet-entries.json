@@ -1,0 +1,76 @@
+{
+ "data": {
+  "address": {
+   "dynamicFields": {
+    "pageInfo": {
+     "hasNextPage": false,
+     "endCursor": "SJgtFQAAAADWAQFEvg1IOcurC4Zt97vQJWmcdokl5HgISEOPs6WlAymDLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAA1keW5hbWljX2ZpZWxkAAAAAAAAAAVGaWVsZAAAAAAAAAACAAAAAgAAAAdPx69dHhn5bl+rTmd5SCFO7DXiOLJSoQbH1QNtzr3K4gAAAAAAAAAFZW50cnkAAAAAAAAABUVudHJ5AAAAAAAAAAAAiHxq1k4ioK/m0GNzaREj6Zm7qqdzORp965mzrnR/vuo="
+    },
+    "nodes": [
+     {
+      "name": {
+       "type": {
+        "repr": "u64"
+       },
+       "json": "0"
+      },
+      "value": {
+       "type": {
+        "repr": "0x4fc7af5d1e19f96e5fab4e677948214eec35e238b252a106c7d5036dcebdcae2::entry::Entry"
+       },
+       "json": {
+        "name": "arc-testnet:0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3",
+        "revisions": [
+         {
+          "blob_ref": {
+           "@variant": "Blob",
+           "pos0": "0x0f24d2f8f737c0c4cf4f486b2abf48629affec6fee9ff2f576c493d27e53f62f"
+          },
+          "content_type": "text/csv",
+          "encrypted": false,
+          "access_policy": 0,
+          "seal_id": null,
+          "author": "0x0c770a8404153effd30766acb020340cc591c41be53e5a0d777d8873acb8adbe"
+         }
+        ],
+        "draft_head": null,
+        "public_head": "0"
+       }
+      }
+     },
+     {
+      "name": {
+       "type": {
+        "repr": "u64"
+       },
+       "json": "1"
+      },
+      "value": {
+       "type": {
+        "repr": "0x4fc7af5d1e19f96e5fab4e677948214eec35e238b252a106c7d5036dcebdcae2::entry::Entry"
+       },
+       "json": {
+        "name": "arc-testnet:0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba",
+        "revisions": [
+         {
+          "blob_ref": {
+           "@variant": "Blob",
+           "pos0": "0xfa9f4d35b6550f3f86613a33ee15f00b3acbecde8c2497f5e0e3375b3a22ec43"
+          },
+          "content_type": "text/csv",
+          "encrypted": false,
+          "access_policy": 0,
+          "seal_id": null,
+          "author": "0x0c770a8404153effd30766acb020340cc591c41be53e5a0d777d8873acb8adbe"
+         }
+        ],
+        "draft_head": null,
+        "public_head": "0"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

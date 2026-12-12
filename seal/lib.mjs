@@ -160,3 +160,54 @@ export async function walrusGet(blob) {
   if (!r.ok) throw new Error(`Walrus aggregator answered ${r.status} for ${blob}`);
   return new Uint8Array(await r.arrayBuffer());
 }
+
+// Walrus's public aggregators. A blob id is derived from the content, so a document stored on both networks has the
+// same id on each; the demo documents are stored on mainnet (13 Dec 2026) as well as on testnet.
+export const WALRUS_AGGREGATORS = Object.freeze({
+  mainnet: 'https://aggregator.walrus-mainnet.walrus.space',
+  testnet: 'https://aggregator.walrus-testnet.walrus.space',
+});
+
+/**
+ * Where a document is read from, in order: Walrus mainnet, then Walrus testnet. SEAL_WALRUS_AGGREGATOR names the one
+ * aggregator to read from instead, named after its network when it is one of the above, else after its host.
+ */
+export function walrusSourcesFor(e = env) {
+  const known = (network) => ({ network, name: `Walrus ${network}`, url: WALRUS_AGGREGATORS[network] });
+  const custom = e.SEAL_WALRUS_AGGREGATOR?.replace(/\/+$/, '');
+  if (!custom) return [known('mainnet'), known('testnet')];
+  const network = Object.keys(WALRUS_AGGREGATORS).find((n) => WALRUS_AGGREGATORS[n] === custom);
+  if (network) return [known(network)];
+  let host = custom;
+  try {
+    host = new URL(custom).host;
+  } catch {}
+  return [{ network: null, name: host, url: custom }];
+}
+
+/**
+ * Fetches a blob from the first source that has it. Returns { bytes, source, notes }, where notes says why each
+ * source before it was passed over; throws, naming each answer, when none has it. Each request is given up after
+ * timeoutMs. The bytes are not trusted here: the caller hashes them against the seal on Arc.
+ */
+export async function walrusGetFirst(blob, sources = walrusSourcesFor(), { fetchImpl = globalThis.fetch, timeoutMs = 20_000 } = {}) {
+  if (!BLOB_ID_RE.test(blob ?? '')) throw new Error(`not a Walrus blob id: ${blob}`);
+  const notes = [];
+  for (const source of sources) {
+    try {
+      const r = await fetchImpl(`${source.url}/v1/blobs/${blob}`, { headers: uaHeaders(), signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok) {
+        notes.push(`${source.name} answered ${r.status}`);
+        continue;
+      }
+      return { bytes: new Uint8Array(await r.arrayBuffer()), source, notes };
+    } catch (e) {
+      notes.push(
+        e?.name === 'TimeoutError'
+          ? `${source.name} did not answer within ${timeoutMs / 1000} s`
+          : `${source.name} could not be reached (${e?.message ?? e})`,
+      );
+    }
+  }
+  throw new Error(notes.join('; ') || 'no Walrus aggregator to ask');
+}

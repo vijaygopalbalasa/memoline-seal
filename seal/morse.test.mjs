@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { SEAL_PUBLICATION, SUI_GRAPHQL, blobIdFromU256, checkMorse, entryNameFor, registrationStep, suiGql } from './morse.mjs';
+import {
+  MORSE_NETWORKS,
+  SEAL_PUBLICATION,
+  SUI_GRAPHQL,
+  blobIdFromU256,
+  checkMorse,
+  checkMorseAnywhere,
+  entryNameFor,
+  morseNetworksFor,
+  registrationStep,
+  suiGql,
+} from './morse.mjs';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const PUB = fx('morse-publication.json');
@@ -161,4 +172,153 @@ test('registration says whether the publication still needs its seals collection
   assert.equal(r.found.hasCollection, false);
   const existing = await registrationStep({ tx: `0x${'ab'.repeat(32)}`, walrus: WALRUS }, fakeGql().gql);
   assert.equal(existing.found.hasCollection, true);
+});
+
+// ---- Sui mainnet (13 Dec 2026): the same two documents, registered in Morse on mainnet ----
+const MPUB = fx('morse-mainnet-publication.json');
+const MENTRIES = fx('morse-mainnet-entries.json');
+const MBLOB = fx('morse-mainnet-blob.json');
+const M_PUBLICATION = '0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3';
+const M_TABLE = '0x44be0d4839cbab0b866df7bbd025699c768925e4780848438fb3a5a50329832c';
+const M_BLOB_OBJECT = '0x0f24d2f8f737c0c4cf4f486b2abf48629affec6fee9ff2f576c493d27e53f62f';
+
+/** A stand-in for Sui mainnet's GraphQL, answering from the responses recorded on 13 Dec. */
+function fakeMainnet({ pub = MPUB, entries = MENTRIES, blob = MBLOB } = {}) {
+  const asked = [];
+  const gql = async (query, vars) => {
+    asked.push(vars.id);
+    if (vars.id === M_PUBLICATION) return pub.data;
+    if (vars.id === M_TABLE) return entries.data;
+    if (vars.id === M_BLOB_OBJECT) return blob.data;
+    return { object: null, address: null };
+  };
+  return { gql, asked };
+}
+const unreachable = async () => {
+  throw new Error('fetch failed');
+};
+const bothNetworks = (mainnet, testnet) => ({
+  networks: [MORSE_NETWORKS.mainnet, MORSE_NETWORKS.testnet],
+  gqlFor: (net) => (net.name === 'mainnet' ? mainnet : testnet),
+});
+
+test('each network pins its own GraphQL endpoint, Morse package, Walrus Blob type and publication', () => {
+  const m = MORSE_NETWORKS.mainnet;
+  assert.equal(m.graphql, 'https://graphql.mainnet.sui.io/graphql');
+  assert.equal(m.typeOrigin, '0x4fc7af5d1e19f96e5fab4e677948214eec35e238b252a106c7d5036dcebdcae2');
+  assert.equal(m.blobType, '0xfdc88f7d7cf30afab2f82e8380d11ee8f70efb90e863d1de8616fae1bb09ea77::blob::Blob');
+  assert.equal(m.publication, M_PUBLICATION);
+  assert.equal(m.explorer, 'https://suiscan.xyz/mainnet');
+  const t = MORSE_NETWORKS.testnet;
+  assert.equal(t.graphql, 'https://graphql.testnet.sui.io/graphql');
+  assert.equal(t.publication, SEAL_PUBLICATION);
+  assert.notEqual(t.typeOrigin, m.typeOrigin);
+  assert.notEqual(t.blobType, m.blobType);
+});
+
+test('the demo seal is found on Sui mainnet first: entry 0, the same blob, stored to Walrus epoch 71', async () => {
+  const t = fakeGql();
+  const r = await checkMorseAnywhere({ tx: TX, walrus: WALRUS }, bothNetworks(fakeMainnet().gql, t.gql));
+  assert.equal(r.state, 'ok');
+  assert.equal(r.network, 'mainnet');
+  assert.equal(r.publicationId, M_PUBLICATION);
+  assert.equal(r.publicationName, 'Memoline Seal');
+  assert.equal(r.entryId, 0);
+  assert.equal(r.entryName, `arc-testnet:${TX}`);
+  assert.equal(r.blobObjectId, M_BLOB_OBJECT);
+  assert.equal(r.blobId, WALRUS);
+  assert.equal(r.certifiedEpoch, 45);
+  assert.equal(r.endEpoch, 71);
+  assert.deepEqual(r.notes, []);
+  assert.equal(t.asked.length, 0, 'testnet is not asked when mainnet answers');
+});
+
+test('mainnet is read with mainnet types only: testnet-typed objects at mainnet ids are refused', async () => {
+  const pub = clone(MPUB);
+  pub.data.object.asMoveObject.contents.type.repr = PUB.data.object.asMoveObject.contents.type.repr;
+  const r1 = await checkMorse({ tx: TX, walrus: WALRUS }, fakeMainnet({ pub }).gql, MORSE_NETWORKS.mainnet);
+  assert.equal(r1.state, 'mismatch');
+  assert.match(r1.reason, /not a Morse publication/);
+
+  const blob = clone(MBLOB);
+  blob.data.object.asMoveObject.contents.type.repr = BLOB.data.object.asMoveObject.contents.type.repr;
+  const r2 = await checkMorse({ tx: TX, walrus: WALRUS }, fakeMainnet({ blob }).gql, MORSE_NETWORKS.mainnet);
+  assert.equal(r2.state, 'mismatch');
+  assert.match(r2.reason, /does not point to a Walrus blob/);
+});
+
+test('a publication a network does not have is marked missing, and the reason names the network', async () => {
+  const none = async () => ({ object: null, address: null });
+  const r = await checkMorse({ tx: TX, walrus: WALRUS }, none, MORSE_NETWORKS.mainnet);
+  assert.equal(r.state, 'mismatch');
+  assert.equal(r.missingObject, true);
+  assert.match(r.reason, /on Sui mainnet/);
+});
+
+test('when mainnet has no entry for the payment, the testnet entry answers, labelled testnet', async () => {
+  const entries = clone(MENTRIES);
+  entries.data.address.dynamicFields.nodes = [];
+  const r = await checkMorseAnywhere({ tx: TX, walrus: WALRUS }, bothNetworks(fakeMainnet({ entries }).gql, fakeGql().gql));
+  assert.equal(r.state, 'ok');
+  assert.equal(r.network, 'testnet');
+  assert.equal(r.certifiedEpoch, 607);
+  assert.equal(r.notes.length, 1);
+  assert.match(r.notes[0], /mainnet/);
+  assert.match(r.notes[0], /no entry/);
+});
+
+test('when Sui mainnet cannot be read, testnet answers and the note says why', async () => {
+  const r = await checkMorseAnywhere({ tx: TX, walrus: WALRUS }, bothNetworks(unreachable, fakeGql().gql));
+  assert.equal(r.state, 'ok');
+  assert.equal(r.network, 'testnet');
+  assert.match(r.notes.join(' '), /mainnet could not be read \(fetch failed\)/);
+});
+
+test('a mainnet entry that holds another blob is reported as it is, and testnet is not asked', async () => {
+  const blob = clone(MBLOB);
+  blob.data.object.asMoveObject.contents.json.blob_id = '1';
+  const t = fakeGql();
+  const r = await checkMorseAnywhere({ tx: TX, walrus: WALRUS }, bothNetworks(fakeMainnet({ blob }).gql, t.gql));
+  assert.equal(r.state, 'mismatch');
+  assert.equal(r.network, 'mainnet');
+  assert.match(r.reason, /another blob/);
+  assert.equal(t.asked.length, 0);
+});
+
+test('a publication that neither network has is a mismatch, with what mainnet answered kept', async () => {
+  const other = `0x${'ef'.repeat(32)}`;
+  const r = await checkMorseAnywhere({ tx: TX, walrus: WALRUS, publication: other }, bothNetworks(fakeMainnet().gql, fakeGql().gql));
+  assert.equal(r.state, 'mismatch');
+  assert.equal(r.network, 'testnet');
+  assert.match(r.notes.join(' '), /mainnet/);
+});
+
+test('when neither network can be read, the lookup throws and names both', async () => {
+  await assert.rejects(checkMorseAnywhere({ tx: TX, walrus: WALRUS }, bothNetworks(unreachable, unreachable)), /mainnet.*testnet/s);
+});
+
+test('an explicit SEAL_SUI_GRAPHQL means that endpoint alone, with testnet types unless SEAL_SUI_NETWORK says mainnet', () => {
+  assert.deepEqual(morseNetworksFor({}).map((n) => n.name), ['mainnet', 'testnet']);
+  const one = morseNetworksFor({ SEAL_SUI_GRAPHQL: 'http://127.0.0.1:9' });
+  assert.equal(one.length, 1);
+  assert.equal(one[0].name, 'testnet');
+  assert.equal(one[0].graphql, 'http://127.0.0.1:9');
+  assert.equal(one[0].typeOrigin, MORSE_NETWORKS.testnet.typeOrigin);
+  const main = morseNetworksFor({ SEAL_SUI_GRAPHQL: 'http://x', SEAL_SUI_NETWORK: 'mainnet' });
+  assert.equal(main[0].typeOrigin, MORSE_NETWORKS.mainnet.typeOrigin);
+  assert.throws(() => morseNetworksFor({ SEAL_SUI_GRAPHQL: 'http://x', SEAL_SUI_NETWORK: 'devnet' }), /SEAL_SUI_NETWORK/);
+});
+
+test('by default each network is asked at its own GraphQL endpoint', async () => {
+  const urls = [];
+  const answers = { [M_PUBLICATION]: MPUB, [M_TABLE]: MENTRIES, [M_BLOB_OBJECT]: MBLOB };
+  const fetchImpl = async (url, init) => {
+    urls.push(url);
+    const { variables } = JSON.parse(init.body);
+    return { ok: true, json: async () => answers[variables.id] ?? { data: { object: null, address: null } } };
+  };
+  const r = await checkMorseAnywhere({ tx: TX, walrus: WALRUS }, { networks: morseNetworksFor({}), fetchImpl });
+  assert.equal(r.state, 'ok');
+  assert.equal(r.network, 'mainnet');
+  assert.ok(urls.length >= 3 && urls.every((u) => u === MORSE_NETWORKS.mainnet.graphql), urls.join(' '));
 });
