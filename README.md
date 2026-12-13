@@ -19,8 +19,7 @@ office on Arc.
    npx @arcadiasystems/morse-cli --network mainnet entry read 0 -P 0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3 -C seals --out books.csv
    shasum -a 256 books.csv        # 1d815298…8edc: the memoId of the Arc payment
    ```
-3. **The demo video** (72 s): [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4). It was
-   recorded on 10 Dec, before the mainnet copies existed, so it shows the Walrus and Sui testnet copies.
+3. **The demo video** (85 s, with captions and no sound): [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4).
 
 | What | Where | Network |
 |---|---|---|
