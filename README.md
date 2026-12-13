@@ -1,26 +1,45 @@
 # Memoline Seal
 
-**Books that travel with the payment.** Store a document on Walrus, pay for it in USDC on Arc with a payment that
-carries the document's fingerprint, and register it in Morse on Sui under that payment's name. Anyone who has the
-payment's transaction hash can fetch the document and check, byte for byte, that it is the one that was paid for.
+**Books that travel with the payment.** A business stores its books on Walrus and pays for them in USDC on Arc, with a
+payment that carries the books' fingerprint; Morse on Sui names an entry after that payment. Anyone who has the
+payment's transaction hash can fetch the books and check, byte for byte, that they are the ones that were paid for.
 
 Built for the Arc + Walrus challenge, December 2026, by [Memoline](https://memolinepay.com), a non-custodial USDC back
 office on Arc.
 
-**Check the demo seal in your browser:** [the live check page](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3). It reads the payment from Arc testnet,
-fetches the document from Walrus mainnet, re-hashes it on your machine and finds its Morse entry on Sui mainnet. If
-mainnet does not answer, it falls back to testnet and says so.
+## Check it in two minutes
 
-**Demo video (72 s):** [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4) (the file is `media/memoline-seal-demo.mp4`), recorded from the check page
-and the commands below, live on Arc testnet, Walrus testnet and Sui testnet (the Morse entry).
+1. **In your browser:** open [the live check](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3). It reads the payment from Arc testnet, fetches the
+   books from Walrus mainnet, re-hashes them on your machine and finds their Morse entry on Sui mainnet: five green
+   steps, then **Matched**. A second seal covers
+   [the same books with the bookkeeper's fee in them](https://vijaygopalbalasa.github.io/memoline-seal/seal/?tx=0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba).
+2. **Without our code,** with Morse's own CLI on mainnet:
 
-**On Walrus mainnet too (13 Dec 2026).** Both sealed documents are also stored on Walrus mainnet, to epoch 71 (about
-a year; a mainnet epoch is two weeks), and registered in Morse on Sui mainnet: publication *Memoline Seal*
-`0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3`, collection `seals`, each entry named after its
-payment as on testnet. The payments stay on Arc testnet. The blob ids are the same on both networks, so the memos on
-Arc name the mainnet copies too: [entry 0's books](https://aggregator.walrus-mainnet.walrus.space/v1/blobs/5gfTeInYUh6b6bJIYd8Ss5fd5Vy9EMLj8bQj9fzvda4)
-and [entry 1's](https://aggregator.walrus-mainnet.walrus.space/v1/blobs/hCJS0U9JTXd3Qp7tsglanjzruBFCHYWRy2PaDX8w-LM).
-The check page and `verify.mjs` read the mainnet copies first; [check them with Morse's own CLI](#the-mainnet-copy) too.
+   ```sh
+   npx @arcadiasystems/morse-cli --network mainnet entry read 0 -P 0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3 -C seals --out books.csv
+   shasum -a 256 books.csv        # 1d815298…8edc: the memoId of the Arc payment
+   ```
+3. **The demo video** (72 s): [watch it](https://vijaygopalbalasa.github.io/memoline-seal/media/memoline-seal-demo.mp4). It was
+   recorded on 10 Dec, before the mainnet copies existed, so it shows the Walrus and Sui testnet copies.
+
+| What | Where | Network |
+|---|---|---|
+| The payment, carrying the books' SHA-256 and their Walrus blob id | Arc, through Arc's Memo contract | testnet |
+| The books: two CSV files, 1,900 and 2,423 bytes | Walrus | mainnet, to epoch 71; testnet too |
+| An entry named after each payment, holding the same blob | Morse, on Sui | mainnet; testnet too |
+
+The demo payments are on Arc testnet, and Memoline itself, the back office that wrote these books from Arc payments,
+runs on Arc mainnet at [memolinepay.com](https://memolinepay.com).
+
+What is new here:
+- **The payment is the proof.** The bookkeeper's fee carries the books' SHA-256 as its `memoId`, through Arc's own
+  Memo contract: no second transaction, and no contract of ours.
+- **Each record points at the others.** The memo on Arc names the Walrus blob, the hash finds the payment, and the
+  Morse entry on Sui is named after the payment.
+- **Strict about money.** USDC is counted once, from Arc's system Transfer log, and sealing the same books twice pays
+  nothing the second time.
+- **A held copy outlives storage.** If Walrus stops returning the books, a copy you hold is still checked against the
+  hash on Arc.
 
 ## The problem
 
@@ -45,11 +64,11 @@ keeps its purchase journal in a local file, "easy to inspect, but not tamper-evi
 
    One changed byte, and the check fails.
 4. **Morse** ([morsecms.xyz](https://morsecms.xyz)) keeps the document as content on Sui. It is an entry in the
-   publication *Memoline Seal* (`0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760`, collection `seals`):
+   publication *Memoline Seal* on Sui mainnet (`0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3`, collection `seals`), which verify asks first. The same
+   entries are in the publication of that name on Sui testnet (`0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760`):
    - the entry is named after the payment, `arc-testnet:<tx hash>`;
-   - the same entries are in the publication of that name on Sui mainnet,
-     `0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3`, which verify asks first;
-   - its public revision is the same Walrus blob.
+   - its public revision is the same Walrus blob, stored on Walrus mainnet to epoch 71 (about a year; a mainnet epoch
+     is two weeks). The blob ids are the same on both networks, so the memos on Arc name the mainnet copies too.
 
    The memo on Arc names the blob; the entry on Sui names the payment. Verify finds the entry through Sui's public
    GraphQL service and checks that it holds the same blob. Morse is a second record of the document: whatever Sui
@@ -62,13 +81,16 @@ The USDC is counted once. On Arc every native USDC move logs a `Transfer` from t
 `0xffff…fffe` (18 decimals), and the USDC contract logs a second one (6 decimals). Verify reads the emitter's log only
 and requires exactly one movement of the full amount, so the second log is never counted twice.
 
-## Try it
+## Run the checks yourself
 
 ```sh
 npm install
 npm test                       # 53 checks, including a real Arc testnet receipt and recorded Sui answers
 node seal/verify.mjs 0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3
 ```
+
+`verify` reads the payment from Arc testnet, fetches the document from Walrus mainnet, finds entry 0 in the mainnet
+publication and prints `MATCHED`. If mainnet does not answer, it asks testnet and says so.
 
 That transaction is the demo:
 - A small business (a test wallet) paid three contractors with invoice references LS-1041 to LS-1043.
@@ -83,16 +105,16 @@ node seal/verify.mjs 0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615
 
 That prints `MATCHED`. Change one amount in a copy of that file and check the copy: `NOT MATCHED … from line 2`.
 
-### Check it with Morse's own CLI
+### With Morse's own CLI
 
 ```sh
-npx @arcadiasystems/morse-cli --network testnet entry get 0 -P 0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760 -C seals
-npx @arcadiasystems/morse-cli --network testnet entry read 0 -P 0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760 -C seals --out books.csv
+npx @arcadiasystems/morse-cli --network mainnet entry get 0 -P 0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3 -C seals
+npx @arcadiasystems/morse-cli --network mainnet entry read 0 -P 0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3 -C seals --out books.csv
 shasum -a 256 books.csv        # 1d815298…8edc: the memoId of the Arc payment
 ```
 
 `entry read` fetches the blob from Walrus storage nodes and checks it against the blob's record on Sui before it
-writes a byte.
+writes a byte. The testnet copies answer the same commands with `--network testnet -P 0x2dc98e423c492ce504414941cfbb25b952b3625eae645868e31c0f0633198760`.
 
 Entry 1 is a second seal, made end to end with the commands under "Seal your own": payment
 `0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba`. Its document,
@@ -111,18 +133,6 @@ the page yourself:
 
 The page runs the same checks against Arc's public RPC, the Walrus mainnet aggregator and Sui's mainnet GraphQL
 service, with nothing in between.
-
-### The mainnet copy
-
-```sh
-npx @arcadiasystems/morse-cli --network mainnet entry read 0 -P 0x928ca0f9a35be771411de7c1cb8926f9fc9904ce6c694cbe11dfe19b6b594db3 -C seals --out books.csv
-shasum -a 256 books.csv        # 1d815298…8edc again
-node seal/verify.mjs 0x64aefd1b3c7093dbba5d68be297044de644e92a99a94a396ab9a06615c1e98f3
-```
-
-The last line fetches the document from Walrus mainnet, finds entry 0 in the mainnet publication and prints `MATCHED`.
-Entry 1 works the same way, with payment
-`0x19bb3b01e56e49ff704baf17417834bfae5591530ebb40c7f0234e2afcb40cba`.
 
 ## Seal your own (testnet)
 
